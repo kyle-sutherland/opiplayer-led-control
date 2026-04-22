@@ -1,35 +1,50 @@
-from OPi import GPIO
+import gpiod
 import time
 
-# Pin mapping for Orange Pi PC
-# Using physical pins: Red=11, Green=13, Blue=15
-RED_PIN = 11
-GREEN_PIN = 13
-BLUE_PIN = 15
+# gpiochip0 line offsets for Orange Pi PC Plus (physical -> BCM from gpio readall)
+# Physical 12 -> 110 (Red), Physical 16 -> 68 (Green), Physical 18 -> 71 (Blue)
+RED_LINE = 110
+GREEN_LINE = 68
+BLUE_LINE = 71
 
-GPIO.setmode(GPIO.BOARD)
-GPIO.setup([RED_PIN, GREEN_PIN, BLUE_PIN], GPIO.OUT)
+CHIP = "/dev/gpiochip0"
+
+request_config = {
+    RED_LINE: gpiod.LineSettings(direction=gpiod.line.Direction.OUTPUT),
+    GREEN_LINE: gpiod.LineSettings(direction=gpiod.line.Direction.OUTPUT),
+    BLUE_LINE: gpiod.LineSettings(direction=gpiod.line.Direction.OUTPUT),
+}
 
 
 def main():
-    try:
-        while True:
-            # Turn on Red
-            GPIO.output(RED_PIN, GPIO.HIGH)
-            time.sleep(1)
-            GPIO.output(RED_PIN, GPIO.LOW)
+    frac = 0.01
+    r = 1.0
+    g = 1.0
+    b = 1.0
+    with gpiod.request_lines(
+        CHIP, consumer="led-control", config=request_config
+    ) as request:
+        try:
+            while True:
+                request.set_value(RED_LINE, gpiod.line.Value.ACTIVE)
+                time.sleep(r * frac)
+                request.set_value(RED_LINE, gpiod.line.Value.INACTIVE)
 
-            # Turn on Green
-            GPIO.output(GREEN_PIN, GPIO.HIGH)
-            time.sleep(1)
-            GPIO.output(GREEN_PIN, GPIO.LOW)
+                request.set_value(GREEN_LINE, gpiod.line.Value.ACTIVE)
+                time.sleep(g * frac)
+                request.set_value(GREEN_LINE, gpiod.line.Value.INACTIVE)
 
-            # Turn on Blue
-            GPIO.output(BLUE_PIN, GPIO.HIGH)
-            time.sleep(1)
-            GPIO.output(BLUE_PIN, GPIO.LOW)
-    finally:
-        GPIO.cleanup()
+                request.set_value(BLUE_LINE, gpiod.line.Value.ACTIVE)
+                time.sleep(b * frac)
+                request.set_value(BLUE_LINE, gpiod.line.Value.INACTIVE)
+        except KeyboardInterrupt:
+            request.set_value(RED_LINE, gpiod.line.Value.INACTIVE)
+            request.set_value(GREEN_LINE, gpiod.line.Value.INACTIVE)
+            request.set_value(BLUE_LINE, gpiod.line.Value.INACTIVE)
+        finally:
+            request.set_value(RED_LINE, gpiod.line.Value.INACTIVE)
+            request.set_value(GREEN_LINE, gpiod.line.Value.INACTIVE)
+            request.set_value(BLUE_LINE, gpiod.line.Value.INACTIVE)
 
 
 if __name__ == "__main__":
